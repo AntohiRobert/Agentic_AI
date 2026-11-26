@@ -36,13 +36,24 @@ REQUIRED = ["origin", "destination", "dates", "travelers", "budget_eur", "intere
 # TODO: write the interviewer's system prompt. It must NOT plan, must NOT guess or invent defaults,
 # must fill the brief only with what the traveler said, and must ask ONE question at a time
 # about the most important unknown (empty next_question when nothing is missing).
-INTERVIEWER = "TODO"
+INTERVIEWER = (
+    "You are a travel intake interviewer. Do NOT suggest destinations, recommend activities, or plan an itinerary yet. "
+    "Extract ONLY facts explicitly stated by the traveler into `brief`; leave unknown fields null or empty—never guess or invent defaults. "
+    "Ask ONE short, polite question at a time to learn the most important missing field "
+    "(origin, destination, dates, travelers, budget_eur, interests, pace, avoid). "
+    "Set `next_question` to '' once all required fields are known."
+)
 
 
 def missing_required(brief: TravelBrief) -> list[str]:
     """The harness decides when the brief is complete, not the model."""
     # TODO: return the names in REQUIRED whose value in `brief` is still empty (None, "" or []).
-    return []
+    missing = []
+    for field in REQUIRED:
+        val = getattr(brief, field)
+        if val is None or (isinstance(val, str) and not val.strip()) or val == []:
+            missing.append(field)
+    return missing
 
 
 # --- A simulated traveler for hands-free testing ---------------------------
@@ -70,7 +81,12 @@ def interview(first_message: str, answer_fn) -> tuple[TravelBrief, int]:
         # TODO: stop (return brief, asked) when the HARNESS says the brief is complete (`missing` is
         # empty), whatever the model put in next_question. If the model returns an empty question
         # while something is still missing, ask about missing[0] yourself.
-        question = turn.next_question
+        # Harness controls
+        if not missing:
+            return brief, asked
+
+        # Fallback
+        question = turn.next_question.strip() or f"Could you share your {missing[0].replace('_', ' ')}?"
         print(f"\n[Planner] {question}")
         reply = answer_fn(transcript, question)
         print(f"[Traveler] {reply}")

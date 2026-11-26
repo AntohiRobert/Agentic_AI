@@ -27,11 +27,22 @@ SHORT = TRIP + f"\nReply with exactly one line and nothing else: {FORMAT}"
 # TODO: write a better prompt for the SAME question. Two changes only:
 #   1. give the model room to work before it answers;
 #   2. keep the same last line, so your code can parse it: {FORMAT}
-BETTER = TRIP + "\nTODO"
+# instructiuni pas cu pas
+BETTER = (
+    TRIP
+    + "\nBreak down every expense step by step (number of people, round-trip flights, number of nights, "
+    "hotel room cost, city tax, museum passes, total cost, and difference from the EUR 1000 budget). "
+    f"Then end with exactly this final line:\n{FORMAT}"
+)
 
 # BONUS 2 TODO: a prompt where the model does NOT calculate. It writes ONE arithmetic expression for the
 # total cost and ends with the line "Total: <expression>"; evaluate() below does the arithmetic.
-EXPRESSION_ONLY = TRIP + "\nTODO"
+# Bonus 2:
+EXPRESSION_ONLY = (
+    TRIP
+    + "\nDo not compute the final number. Write a single arithmetic expression using numbers and + - * / ( ) "
+    "for the total cost of the trip in EUR. End with:\nTotal: <expression>"
+)
 
 ANSWER_RE = re.compile(r"Answer:\s*(yes|no)\s*,\s*(?:EUR|€)?\s*([\d.,]+)", re.I)
 
@@ -101,3 +112,10 @@ if __name__ == "__main__":
             print(f"   {str(p):<22} {t:>5} tok   last line: {last}")
         # BONUS 1 TODO: five answers to the same question - which one do you trust?
         # Count the parsed answers (collections.Counter) and print the most common one.
+        #Bonus 1
+        valid_votes = [p for p, _, _ in rows if p is not None]
+        if valid_votes:
+            winner, count = Counter(valid_votes).most_common(1)[0]
+            print(f"   vote ({count}/{len(rows)}): {winner} -> {'CORRECT' if winner == EXPECTED else 'WRONG'}")
+        else:
+            print("fara voturi valide")

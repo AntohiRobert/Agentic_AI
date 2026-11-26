@@ -160,12 +160,32 @@ def run_step(step: Step, results: dict[str, str]) -> str:
 def execute(plan: Plan, parallel: bool) -> dict[str, str]:
     """Run the plan; with parallel=True, every step whose inputs are ready runs at the same time."""
     results: dict[str, str] = {}
-    # TODO (homework C, step 1): run every step of plan.steps with run_step(step, results) and store the
-    # output in results[step.id]. A step is READY when every @s reference in its args already has a result.
-    #   parallel=False -> run the ready steps one by one
-    #   parallel=True  -> run all ready steps at once (ThreadPoolExecutor.map), then look again
-    # If nothing is ready (a reference to a step that does not exist), run the first pending step as-is.
-    # The tests in test_exp5_tools.py check all of this without calling the model.
+    pending = list(plan.steps)
+
+    def is_ready(step: Step) -> bool:
+        for arg in step.args:
+            for ref in REF.findall(arg.value):
+                if ref[1:] not in results:
+                    return False
+        return True
+
+    while pending:
+        ready = [s for s in pending if is_ready(s)]
+        if not ready:
+            # Unresolved/missing reference:
+            ready = [pending[0]]
+
+        if parallel:
+            with ThreadPoolExecutor(max_workers=len(ready)) as pool:
+                outputs = list(pool.map(lambda s: run_step(s, results), ready))
+            for step, out in zip(ready, outputs):
+                results[step.id] = out
+                pending.remove(step)
+        else:
+            step = ready[0]
+            results[step.id] = run_step(step, results)
+            pending.remove(step)
+
     return results
 
 

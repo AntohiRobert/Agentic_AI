@@ -31,8 +31,8 @@ class Schedule(BaseModel):
 
 
 class ScheduleWithPlan(BaseModel):
-    """TODO (step 3): the same output, but give the model somewhere to plan BEFORE it writes the items.
-    Hint: the model writes the fields in the order you declare them."""
+    """Reasoning field placed FIRST so the model generates its scratchpad before emitting items. TODO 3 done??"""
+    plan: str = Field(description="Step-by-step constraint placement and 30-min travel gap verification.")
     items: list[Item]
 
 
@@ -51,17 +51,47 @@ def minutes(hhmm: str) -> int:
 
 
 def check(schedule: Schedule) -> list[str]:
-    """Deterministic verifier: returns the broken rules ([] = valid)."""
-    # TODO (step 1): check every rule in DAY_RULES, using RULES and minutes(). Make the tests pass.
-    # Use these exact messages (the tests check them):
-    #   f"{name} appears {count} times"                   - each name in RULES exactly once
-    #   f"unknown item {name!r}"                           - a name that is not in RULES
-    #   f"{name}: bad time format"                         - minutes() raised ValueError
-    #   f"{name}: lasts {length} min, must be {duration}"
-    #   f"{name}: cannot start at HH:MM"                   - start not in the allowed list
-    #   f"{first} -> {second}: needs 30 min to move"       - consecutive items, sorted by start
-    #   "outside 09:00-20:00"
-    return ["TODO: verifier not implemented"]
+    """Deterministic verifier: returns the broken rules ([] = valid). TODO 1 done??"""
+    errors: list[str] = []
+    counts = {name: 0 for name in RULES}
+    parsed: list[tuple[int, int, str]] = []
+
+    for item in schedule.items:
+        if item.name not in RULES:
+            errors.append(f"unknown item {item.name!r}")
+        else:
+            counts[item.name] += 1
+
+        try:
+            s = minutes(item.start)
+            e = minutes(item.end)
+        except ValueError:
+            errors.append(f"{item.name}: bad time format")
+            continue
+
+        if s < 9 * 60 or e > 20 * 60:
+            errors.append("outside 09:00-20:00")
+
+        if item.name in RULES:
+            duration, allowed_starts = RULES[item.name]
+            length = e - s
+            if length != duration:
+                errors.append(f"{item.name}: lasts {length} min, must be {duration}")
+            if s not in allowed_starts:
+                errors.append(f"{item.name}: cannot start at {item.start}")
+
+        parsed.append((s, e, item.name))
+
+    for name, count in counts.items():
+        if count != 1:
+            errors.append(f"{name} appears {count} times")
+
+    parsed.sort(key=lambda x: x[0])
+    for (_, prev_end, prev_name), (next_start, _, next_name) in zip(parsed, parsed[1:]):
+        if next_start - prev_end < 30:
+            errors.append(f"{prev_name} -> {next_name}: needs 30 min to move")
+
+    return errors
 
 
 def sample(prompt: str, schema=Schedule, n: int = 5) -> list[tuple[Schedule | None, list[str], int]]:
@@ -76,9 +106,11 @@ def sample(prompt: str, schema=Schedule, n: int = 5) -> list[tuple[Schedule | No
 
 
 def best(samples):
-    """TODO (step 2): keep only the VALID samples (no errors) and return the schedule whose first item
-    starts latest (Ana hates early mornings), or None if no sample is valid."""
-    return None
+    """Keep only valid schedules and pick the one whose first item starts latest. TODO 2 done??"""
+    valid = [sched for sched, errs, _ in samples if sched is not None and not errs]
+    if not valid:
+        return None
+    return max(valid, key=lambda sched: min(minutes(item.start) for item in sched.items))
 
 
 if __name__ == "__main__":
